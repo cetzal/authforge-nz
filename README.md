@@ -66,5 +66,5 @@ cd oauth2-prisma-auth
 
 ## 👨‍💻 Autor
 
-Desarrollado por [Tu Nombre]
+Desarrollado por Omar cetzal
 📌 Perfil orientado a: Backend Development, Arquitectura de Software y APIs seguras
