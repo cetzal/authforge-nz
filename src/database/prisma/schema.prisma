@@ -1,0 +1,133 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+  //output   = "../src/generated/prisma"
+  output   = "../../../node_modules/.prisma/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  nombre    String
+  email     String    @unique
+  password  String
+  status    Boolean
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  userRoles      UserRole[]
+  sessions       Session[]
+  auditLogs      AuditLog[]
+  user           UserPermiso[]  // 👈 lado opuesto
+}
+
+model Empresa {
+  id        Int        @id @default(autoincrement())
+  nombre    String
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  userRoles     UserRole[]
+  modulos       Modulo[]
+}
+
+model Role {
+  id        Int       @id @default(autoincrement())
+  slug      String    @unique
+  nombre    String
+  scope     String    // global | empresa | sucursal
+
+  userRoles UserRole[]
+  permisos  RolePermiso[]
+}
+
+model UserRole {
+  id         Int     @id @default(autoincrement())
+  userId     Int
+  roleId     Int
+  empresaId  Int?
+
+  user     User     @relation(fields: [userId], references: [id])
+  role     Role     @relation(fields: [roleId], references: [id])
+  empresa  Empresa? @relation(fields: [empresaId], references: [id])
+}
+
+model Modulo {
+  id         Int       @id @default(autoincrement())
+  empresaId  Int?
+  codigo     String
+  nombre     String
+  descripcion String?
+  activo     Boolean   @default(true)
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+
+  empresa Empresa?  @relation(fields: [empresaId], references: [id])
+  permisos Permiso[]
+}
+
+model Permiso {
+  id         Int      @id @default(autoincrement())
+  codigo     String
+  descripcion String?
+  moduloId   Int
+  accion     String?
+
+  modulo  Modulo       @relation(fields: [moduloId], references: [id])
+  roles   RolePermiso[]
+  user    UserPermiso[]  // 👈 lado opuesto
+}
+
+model UserPermiso {
+  id         Int     @id @default(autoincrement())
+  userId     Int
+  permisoId  Int
+
+  user    User     @relation(fields: [userId], references: [id])
+  permiso Permiso  @relation(fields: [permisoId], references: [id])
+}
+
+model RolePermiso {
+  roleId    Int
+  permisoId Int
+
+  role    Role    @relation(fields: [roleId], references: [id])
+  permiso Permiso @relation(fields: [permisoId], references: [id])
+
+  @@id([roleId, permisoId])
+}
+
+model Session {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  device     String?
+  ip         String?
+  refreshJti String?
+  exp        DateTime
+  revoked    Boolean   @default(false)
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  actorId    Int
+  accion     String
+  recurso    String
+  recursoId  Int?
+  resultado  String
+  ip         String?
+  userAgent  String?
+  ts         DateTime @default(now())
+
+  actor   User    @relation(fields: [actorId], references: [id])
+}

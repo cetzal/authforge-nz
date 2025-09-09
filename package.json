@@ -7,9 +7,16 @@
     "dev": "ts-node-dev --respawn --transpile-only src/server.ts",
     "build": "tsc",
     "start": "node dist/server.js",
-    "prisma:generate": "prisma generate",
-    "prisma:migrate": "prisma migrate dev",
-    "prisma:studio": "prisma studio"
+    "db:generate": "prisma generate --schema=./src/database/prisma/schema.prisma",
+    "db:migrate": "prisma migrate dev --schema=./src/database/prisma/schema.prisma --name",
+    "db:studio": "prisma studio --schema=./src/database/prisma/schema.prisma",
+    "db:reset": "prisma migrate reset --schema=./src/database/prisma/schema.prisma",
+    "db:deploy": "prisma migrate deploy --schema=./src/database/prisma/schema.prisma",
+    "db:seed": "ts-node src/database/scripts/seed.ts"
+  },
+  "prisma": {
+    "schema": "src/database/prisma/schema.prisma",
+    "seed": "ts-node src/database/scripts/seed.ts"
   },
   "keywords": [
     "oauth2",
