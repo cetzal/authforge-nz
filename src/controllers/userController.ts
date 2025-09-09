@@ -1,16 +1,34 @@
 import { Request, Response} from 'express';
 import CreateUserService from '../services/users/CreateUserService';
-import { CreateUserDTO } from '../types/user.types'; 
+import { User, CreateUserDTO, UpdateUserDTO } from '../types/user.types'; 
+import { ApiResponse } from '../utils/apiResponse';
 
-export const store = async (req: Request, res: Response) : Promise<void> => {
-    try {
-        // 1. El body se ajusta al "contrato" del DTO
-        const userData: CreateUserDTO = req.body;
 
+export const store = async(req: Request<{}, {}, CreateUserDTO>, res: Response) : Promise<Response> =>{
+   try{
+        // TypeScript sabe que req.body es de tipo CreateUserDTO
+        const userData = req.body;
         // 2. Se pasa el DTO al servicio
-        const data = CreateUserService(userData);
-        res.status(200).json({message : 'todo bein'})
-    } catch (error) {
-    res.status(500).json({ error: 'Error interno del servidor' } as any);
-  }
+        const newUser = await CreateUserService(userData);
+
+        return ApiResponse.success<User>(
+            res,
+            newUser,
+            'Usuario creado exitosamente.',
+            201
+        );
+    }catch(error: any){
+        return ApiResponse.error(res, error.message, 400);
+    }
+}
+
+
+// Para un endpoint PUT /users/:id
+export const update = async (
+  req: Request<{ id: string }, User, UpdateUserDTO>, // Params, ResBody, ReqBody
+  res: Response
+) => {
+  const userId = req.params.id; // Tipado correctamente
+  const updateData = req.body; // Tipado correctamente
+  // ...
 }

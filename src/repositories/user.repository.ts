@@ -25,7 +25,7 @@ export const userRepository = {
   },
 
   // Actualizar usuario
-  update: async (id: number, userData: Partial<User>): Promise<User> => {
+  update: async (id: number, userData: Omit<Partial<User>, "id">): Promise<User> => {
     return await prisma.user.update({
       where: { id },
       data: userData,

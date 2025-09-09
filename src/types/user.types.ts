@@ -14,7 +14,7 @@ export interface UpdateUserDTO {
 
 // El objeto User público que enviaremos en la respuesta (sin contraseña)
 export interface User {
-  id: string;
+  id: number;
   email: string;
   nombre: string;
   status: boolean;
