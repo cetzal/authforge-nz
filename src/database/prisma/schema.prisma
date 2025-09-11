@@ -111,7 +111,7 @@ model Session {
   userId     Int
   device     String?
   ip         String?
-  refreshJti String?
+  refreshJti String   @unique 
   exp        DateTime
   revoked    Boolean   @default(false)
 
