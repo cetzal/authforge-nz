@@ -41,3 +41,5 @@ export const verifyRefreshToken = (token: string): RefreshTokenPayload => {
   const secret = process.env.JWT_REFRESH_SECRET || 'refresh_secret_key';
   return jwt.verify(token, secret) as RefreshTokenPayload;
 };
+
+export type { AccessTokenPayload, RefreshTokenPayload };

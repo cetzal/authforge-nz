@@ -52,9 +52,23 @@ export const login = async (credentials: LoginCredentials): Promise<{ user: Omit
 };
 
 export const logout = async (refreshToken: string): Promise<void> => {
-  // In a more complete implementation, we would add the refresh token to a blacklist
-  // For now, we'll just return a resolved promise
-  return Promise.resolve();
+  try {
+    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+
+    // Verificar la firma del refresh token
+    const { jti } = jwt.verify(refreshToken, secret) as RefreshTokenPayload;
+
+    if (!jti) {
+      throw new Error("Invalid refresh token payload");
+    }
+
+    // Revocar el refresh token en la base de datos
+    await sessionRepository.revoke(jti);
+  } catch (error) {
+    // Si hay un error al verificar el token, simplemente lo ignoramos
+    // ya que el usuario quiere cerrar sesión de todas formas
+    console.log("Error revoking refresh token:", error);
+  }
 };
 
 export const refreshAccessToken = async (refreshToken: string): Promise<AuthTokens> => {
@@ -71,6 +85,12 @@ export const refreshAccessToken = async (refreshToken: string): Promise<AuthToke
     // Check if user is active
     if (!user.status) {
       throw new AppError('Usuario inactivo', 401);
+    }
+
+    // Check if refresh token is still valid (not revoked)
+    const storedSession = await sessionRepository.findSessionByRefreshJti((payload as any).jti);
+    if (!storedSession || storedSession.revoked) {
+      throw new AppError('Sesión inválida o revocada', 401);
     }
 
     // Remove password from user object
@@ -144,4 +164,31 @@ export const deleteRefreshToken = async(token: string): Promise<void> => {
     }
 
     return sessionRepository.revoke(jti);
+}
+
+/**
+ * Verifica si un access token es válido para una sesión activa
+ * Esta es la implementación OAuth 2.0 correcta
+ */
+export const validateAccessTokenForSession = async (userId: number, tokenIssuedAt: Date): Promise<boolean> => {
+  try {
+    // Buscar la sesión más reciente del usuario
+    const latestSession = await sessionRepository.findAnySessionByUserId(userId);
+    
+    // Si no hay sesión, el token no es válido
+    if (!latestSession) {
+      return false;
+    }
+    
+    // Si la sesión está revocada y el token fue emitido antes de la revocación
+    if (latestSession.revoked && tokenIssuedAt < latestSession.createdAt) {
+      return false;
+    }
+    
+    // Si llegamos aquí, el token es válido
+    return true;
+  } catch (error) {
+    console.error("Error validating access token for session:", error);
+    return false;
+  }
 }

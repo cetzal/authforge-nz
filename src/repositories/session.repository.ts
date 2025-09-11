@@ -32,4 +32,37 @@ export const sessionRepository = {
         data: { revoked: true },
         });
     },
+    
+    /**
+     * Busca una sesión activa por userId
+     * @param userId - El ID del usuario
+     * @returns Session | null
+     */
+    findActiveSessionByUserId: async (userId: number): Promise<any> => {
+        return prisma.session.findFirst({
+            where: { 
+                userId,
+                revoked: false,
+            },
+            orderBy: {
+                createdAt: 'desc'
+            }
+        });
+    },
+    
+    /**
+     * Busca cualquier sesión por userId (incluyendo revocadas)
+     * @param userId - El ID del usuario
+     * @returns Session | null
+     */
+    findAnySessionByUserId: async (userId: number): Promise<any> => {
+        return prisma.session.findFirst({
+            where: { 
+                userId,
+            },
+            orderBy: {
+                createdAt: 'desc'
+            }
+        });
+    },
 }
