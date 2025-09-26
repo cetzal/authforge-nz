@@ -10,7 +10,7 @@ export interface User {
     updatedAt: Date;
 }
 
-export interface CreateUserInput {
+export type CreateUserInput = {
   email: string;
   password: string;
   nombre: string;

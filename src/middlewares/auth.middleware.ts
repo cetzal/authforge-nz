@@ -1,8 +1,8 @@
 import { Request, Response, NextFunction } from 'express';
 import { verifyAccessToken, AccessTokenPayload } from '../utils/jwt';
 import AppError from '../errors/AppError';
-import { userRepository } from '../repositories/user.repository';
-import * as AuthUserService from '../services/auth/auth.service';
+import { UserRepository } from '../repositories/user.repository';
+import { AuthService } from '../services/auth/auth.service';
 import { ApiResponse } from '../utils/apiResponse';
 
 // import jwt from 'jsonwebtoken';
@@ -19,6 +19,8 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
   try {
     // Get token from header
     const authHeader = req.headers.authorization;
+    const userRepo = new UserRepository();
+    const authService = new AuthService()
     if (!authHeader || !authHeader.startsWith('Bearer ')) {
       throw new AppError('Acceso denegado.', 401);
     }
@@ -34,7 +36,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
     const decoded = verifyAccessToken(token) as AccessTokenPayload & { iat: number };
     
     // Check if user exists
-    const user = await userRepository.findById(decoded.userId);
+    const user = await userRepo.findById(decoded.userId);
     if (!user) {
       throw new AppError('Usuario no encontrado', 401);
     }
@@ -46,7 +48,7 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
     // Check if token is valid for the current session (OAuth 2.0 approach)
     const tokenIssuedAt = new Date(decoded.iat * 1000);
-    const isTokenValidForSession = await AuthUserService.validateAccessTokenForSession(decoded.userId, tokenIssuedAt);
+    const isTokenValidForSession = await authService.validateAccessTokenForSession(decoded.userId, tokenIssuedAt);
     
     if (!isTokenValidForSession) {
       throw new AppError('Token de acceso revocado', 401);

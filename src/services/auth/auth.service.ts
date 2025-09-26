@@ -1,5 +1,5 @@
-import { userRepository } from '../../repositories/user.repository';
-import { sessionRepository } from '../../repositories/session.repository';
+import { UserRepository } from '../../repositories/user.repository';
+import { SessionRepository } from '../../repositories/session.repository';
 import AppError from '../../errors/AppError';
 import { User } from '../../types/user.types';
 import { hash_compare } from '../../utils/hash';
@@ -17,178 +17,148 @@ interface AuthTokens {
   refreshToken: string;
 }
 
-export const login = async (credentials: LoginCredentials): Promise<{ user: Omit<User, 'password'>; tokens: AuthTokens }> => {
-  // Find user by email
-  const user = await userRepository.findByEmail(credentials.email);
-  if (!user) {
-    throw new AppError('Credenciales inválidas', 401);
+export class AuthService {
+  private userRepository: UserRepository;
+  private sessionRepository: SessionRepository;
+
+  constructor() {
+    this.userRepository = new UserRepository();
+    this.sessionRepository = new SessionRepository();
   }
 
-  // Check if user is active
-  if (!user.status) {
-    throw new AppError('Usuario inactivo', 401);
-  }
+  // Iniciar sesión
+  async login(
+    credentials: LoginCredentials
+  ): Promise<{ user: Omit<User, "password">; tokens: AuthTokens }> {
+    const user = await this.userRepository.findByEmail(credentials.email);
+    if (!user) throw new AppError("Credenciales inválidas", 401);
 
-  // Verify password
-  const isPasswordValid = await hash_compare(credentials.password, user.password);
-  if (!isPasswordValid) {
-    throw new AppError('Credenciales inválidas', 401);
-  }
+    if (!user.status) throw new AppError("Usuario inactivo", 401);
 
-  // Remove password from user object
-  const { password, ...userWithoutPassword } = user;
+    const isPasswordValid = await hash_compare(
+      credentials.password,
+      user.password
+    );
+    if (!isPasswordValid) throw new AppError("Credenciales inválidas", 401);
 
-  // Generate tokens
-  const accessToken = generateAccessToken(userWithoutPassword);
-  const refreshToken = generateRefreshToken(userWithoutPassword);
-
-  return {
-    user: userWithoutPassword,
-    tokens: {
-      accessToken,
-      refreshToken,
-    },
-  };
-};
-
-export const logout = async (refreshToken: string): Promise<void> => {
-  try {
-    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
-
-    // Verificar la firma del refresh token
-    const { jti } = jwt.verify(refreshToken, secret) as RefreshTokenPayload;
-
-    if (!jti) {
-      throw new Error("Invalid refresh token payload");
-    }
-
-    // Revocar el refresh token en la base de datos
-    await sessionRepository.revoke(jti);
-  } catch (error) {
-    // Si hay un error al verificar el token, simplemente lo ignoramos
-    // ya que el usuario quiere cerrar sesión de todas formas
-    console.log("Error revoking refresh token:", error);
-  }
-};
-
-export const refreshAccessToken = async (refreshToken: string): Promise<AuthTokens> => {
-  try {
-    // Verify refresh token
-    const payload = jwt.verify(refreshToken, process.env.JWT_REFRESH_SECRET || 'refresh_secret_key') as { userId: number; email: string };
-
-    // Find user
-    const user = await userRepository.findById(payload.userId);
-    if (!user) {
-      throw new AppError('Usuario no encontrado', 404);
-    }
-
-    // Check if user is active
-    if (!user.status) {
-      throw new AppError('Usuario inactivo', 401);
-    }
-
-    // Check if refresh token is still valid (not revoked)
-    const storedSession = await sessionRepository.findSessionByRefreshJti((payload as any).jti);
-    if (!storedSession || storedSession.revoked) {
-      throw new AppError('Sesión inválida o revocada', 401);
-    }
-
-    // Remove password from user object
     const { password, ...userWithoutPassword } = user;
 
-    // Generate new tokens
-    const newAccessToken = generateAccessToken(userWithoutPassword);
-    const newRefreshToken = generateRefreshToken(userWithoutPassword);
+    const accessToken = generateAccessToken(userWithoutPassword);
+    const refreshToken = generateRefreshToken(userWithoutPassword);
 
     return {
-      accessToken: newAccessToken,
-      refreshToken: newRefreshToken,
+      user: userWithoutPassword,
+      tokens: { accessToken, refreshToken },
     };
-  } catch (error) {
-    throw new AppError('Token inválido', 401);
   }
-};
 
-/**
- * Guarda el estado de la sesión (el Refresh Token) en la base de datos.
- */
-export const addRefreshToken = async(userId: number, token: string): Promise<void> => {
-    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+  // Cerrar sesión (revocar refresh token)
+  async logout(refreshToken: string): Promise<void> {
+    try {
+      const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+      const { jti } = jwt.verify(refreshToken, secret) as RefreshTokenPayload;
 
-    // Verificar la firma del refresh token
-    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & { exp: number};
+      if (!jti) throw new Error("Invalid refresh token payload");
 
-    if (!jti || !exp) {
-      throw new Error("Invalid refresh token payload");
+      await this.sessionRepository.revoke(jti);
+    } catch (error) {
+      console.log("Error revoking refresh token:", error);
     }
-   
+  }
+
+  // Refrescar Access Token
+  async refreshAccessToken(refreshToken: string): Promise<AuthTokens> {
+    try {
+      const payload = jwt.verify(
+        refreshToken,
+        process.env.JWT_REFRESH_SECRET || "refresh_secret_key"
+      ) as { userId: number; email: string; jti?: string };
+
+      const user = await this.userRepository.findById(payload.userId);
+      if (!user) throw new AppError("Usuario no encontrado", 404);
+      if (!user.status) throw new AppError("Usuario inactivo", 401);
+
+      const storedSession = await this.sessionRepository.findSessionByRefreshJti(
+        (payload as any).jti
+      );
+      if (!storedSession || storedSession.revoked) {
+        throw new AppError("Sesión inválida o revocada", 401);
+      }
+
+      const { password, ...userWithoutPassword } = user;
+
+      const newAccessToken = generateAccessToken(userWithoutPassword);
+      const newRefreshToken = generateRefreshToken(userWithoutPassword);
+
+      return { accessToken: newAccessToken, refreshToken: newRefreshToken };
+    } catch {
+      throw new AppError("Token inválido", 401);
+    }
+  }
+
+  // Guardar Refresh Token en DB
+  async addRefreshToken(userId: number, token: string): Promise<void> {
+    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & {
+      exp: number;
+    };
+
+    if (!jti || !exp) throw new Error("Invalid refresh token payload");
+
     const sessionData = {
-        userId: userId,
-        refreshJti: jti,
-        exp: new Date(exp * 1000),
-        device: "Chrome Desktop",
-        ip: '127.0.0.1',
+      userId,
+      refreshJti: jti,
+      exp: new Date(exp * 1000),
+      device: "Chrome Desktop",
+      ip: "127.0.0.1",
     };
-    await sessionRepository.create(sessionData);
-};
 
-
-/**
- * Busca una sesión activa por su Refresh Token.
- */
-export const findRefreshToken = async(token: string) =>{
-    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
-
-    // Verificar la firma del refresh token
-    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & { exp: number};
-
-    if (!jti || !exp) {
-      throw new Error("Invalid refresh token payload");
-    }
-
-    return sessionRepository.findSessionByRefreshJti(jti);
+    await this.sessionRepository.create(sessionData);
   }
 
-/**
- * Destruye una sesión eliminando su Refresh Token de la base de datos.
- * Esta es la operación de logout stateful.
- */
-export const deleteRefreshToken = async(token: string): Promise<void> => {
+  // Buscar Refresh Token
+  async findRefreshToken(token: string) {
     const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & {
+      exp: number;
+    };
 
-    // Verificar la firma del refresh token
-    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & { exp: number};
+    if (!jti || !exp) throw new Error("Invalid refresh token payload");
 
-    if (!jti || !exp) {
-      throw new Error("Invalid refresh token payload");
-    }
+    return this.sessionRepository.findSessionByRefreshJti(jti);
+  }
 
-    return sessionRepository.revoke(jti);
-}
+  // Eliminar Refresh Token (logout stateful)
+  async deleteRefreshToken(token: string): Promise<void> {
+    const secret = process.env.JWT_REFRESH_SECRET || "refresh_secret_key";
+    const { jti, exp } = jwt.verify(token, secret) as RefreshTokenPayload & {
+      exp: number;
+    };
 
-/**
- * Verifica si un access token es válido para una sesión activa
- * Esta es la implementación OAuth 2.0 correcta
- */
-export const validateAccessTokenForSession = async (userId: number, tokenIssuedAt: Date): Promise<boolean> => {
-  try {
-    // Buscar la sesión más reciente del usuario
-    const latestSession = await sessionRepository.findAnySessionByUserId(userId);
-    
-    // Si no hay sesión, el token no es válido
-    if (!latestSession) {
+    if (!jti || !exp) throw new Error("Invalid refresh token payload");
+
+    await this.sessionRepository.revoke(jti);
+  }
+
+  // Validar un access token contra la sesión
+  async validateAccessTokenForSession(
+    userId: number,
+    tokenIssuedAt: Date
+  ): Promise<boolean> {
+    try {
+      const latestSession =
+        await this.sessionRepository.findAnySessionByUserId(userId);
+
+      if (!latestSession) return false;
+
+      if (latestSession.revoked && tokenIssuedAt < latestSession.createdAt) {
+        return false;
+      }
+
+      return true;
+    } catch (error) {
+      console.error("Error validating access token for session:", error);
       return false;
     }
-    
-    // Si la sesión está revocada y el token fue emitido antes de la revocación
-    if (latestSession.revoked && tokenIssuedAt < latestSession.createdAt) {
-      return false;
-    }
-    
-    // Si llegamos aquí, el token es válido
-    return true;
-  } catch (error) {
-    console.error("Error validating access token for session:", error);
-    return false;
   }
 }

@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import * as AuthUserService from '../services/auth/auth.service';
+import { AuthService} from '../services/auth/auth.service';
 import { ApiResponse } from '../utils/apiResponse';
 import AppError from '../errors/AppError';
 
@@ -7,6 +7,8 @@ interface LoginRequest {
   email: string;
   password: string;
 }
+
+const AuthUserService = new AuthService();
 
 export const login = async (req: Request<{}, {}, LoginRequest>, res: Response): Promise<Response> => {
   try {

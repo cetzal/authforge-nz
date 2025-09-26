@@ -35,9 +35,6 @@ model Empresa {
   nombre    String
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
-
-  userRoles     UserRole[]
-  modulos       Modulo[]
 }
 
 model Role {
@@ -54,30 +51,28 @@ model UserRole {
   id         Int     @id @default(autoincrement())
   userId     Int
   roleId     Int
-  empresaId  Int?
 
   user     User     @relation(fields: [userId], references: [id])
   role     Role     @relation(fields: [roleId], references: [id])
-  empresa  Empresa? @relation(fields: [empresaId], references: [id])
+
+  @@unique([userId, roleId]) // 👈 AÑADIR ESTA LÍNEA
 }
 
 model Modulo {
   id         Int       @id @default(autoincrement())
-  empresaId  Int?
-  codigo     String
+  slug      String    @unique
   nombre     String
   descripcion String?
   activo     Boolean   @default(true)
   createdAt  DateTime  @default(now())
   updatedAt  DateTime  @updatedAt
 
-  empresa Empresa?  @relation(fields: [empresaId], references: [id])
   permisos Permiso[]
 }
 
 model Permiso {
   id         Int      @id @default(autoincrement())
-  codigo     String
+  slug      String    @unique
   descripcion String?
   moduloId   Int
   accion     String?

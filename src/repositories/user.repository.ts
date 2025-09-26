@@ -1,65 +1,62 @@
 import prisma from '../config/prisma';
-import { User as PrismaUser } from '@prisma/client';
 import { User, CreateUserInput } from '../models/user'
 
-// Helper function to convert Prisma User to our User type
-const toUser = (prismaUser: PrismaUser): User => {
-  return {
-    id: prismaUser.id,
-    email: prismaUser.email,
-    password: prismaUser.password,
-    nombre: prismaUser.nombre,
-    status: prismaUser.status,
-    createdAt: prismaUser.createdAt,
-    updatedAt: prismaUser.updatedAt,
-  };
-};
+export class UserRepository {
 
-export const userRepository = {
   // Encontrar usuario por ID
-  findById: async (id: number): Promise<User | null> => {
+  async findById(id: number): Promise<User | null> {
     const user = await prisma.user.findUnique({
       where: { id },
     });
-    return user ? toUser(user) : null;
-  },
+    return user;
+  }
 
   // Encontrar usuario por email
-  findByEmail: async (email: string): Promise<User | null> => {
+  async findByEmail(email: string): Promise<User | null> {
     const user = await prisma.user.findUnique({
       where: { email },
     });
-    return user ? toUser(user) : null;
-  },
+    return user;
+  };
+
+  async countByIds(ids: number[]): Promise<number> {
+    return await prisma.user.count({ 
+      where: {
+        id: {
+          in: ids,
+        },
+      },
+    }); 
+  }
 
   // Crear nuevo usuario
-  create: async (userData: CreateUserInput): Promise<User> => {
+  async create(userData: CreateUserInput): Promise<User>{
     const user = await prisma.user.create({
       data: userData,
     });
-    return toUser(user);
-  },
+    return user;
+  }
 
   // Actualizar usuario
-  update: async (id: number, userData: Omit<Partial<CreateUserInput>, "id">): Promise<User> => {
+  async update(id: number, userData: Omit<Partial<CreateUserInput>, "id">): Promise<User> {
     const user = await prisma.user.update({
       where: { id },
       data: userData,
     });
-    return toUser(user);
-  },
+    return user;
+  }
 
   // Eliminar usuario
-  delete: async (id: number): Promise<User> => {
+  async delete(id: number): Promise<User> {
     const user = await prisma.user.delete({
       where: { id },
     });
-    return toUser(user);
-  },
+    return user;
+  }
   
   // Listar todos los usuarios
-  findAll: async (): Promise<User[]> => {
+  async findAll(): Promise<User[]> {
     const users = await prisma.user.findMany();
-    return users.map(toUser);
+    return users;
   }
 };

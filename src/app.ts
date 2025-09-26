@@ -27,7 +27,7 @@ app.use(errorHandler);
 
 //Definir las rutas de la aplicación
 
-app.use(routes);
+app.use('/api/v1/',routes);
 
 
 

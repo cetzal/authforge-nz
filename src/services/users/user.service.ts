@@ -1,78 +1,81 @@
 import AppError from "../../errors/AppError";
-import { userRepository } from '../../repositories/user.repository'
+import { UserRepository } from '../../repositories/user.repository'
 import { CreateUserDTO, UpdateUserDTO, User } from '../../types/user.types';
 import { hash } from "../../utils/hash";
 
-export const create = async(data: CreateUserDTO): Promise<User> => {
-    // Lógica de negocio (ej: validar si el email ya existe)
-    const existingUser = await userRepository.findByEmail(data.email);
+export class UserService {
+
+  private userRepository: UserRepository;
+
+  constructor() {
+    this.userRepository = new UserRepository();
+  }
+
+  // Crear usuario
+  async create(data: CreateUserDTO): Promise<User> {
+    // Validar email duplicado
+    const existingUser = await this.userRepository.findByEmail(data.email);
     if (existingUser) {
-      throw new Error('El email ya está en uso.');
+      throw new AppError("El email ya está en uso.", 400);
     }
 
-    // Lógica de negocio (ej: hashear la contraseña antes de guardarla)
+    // Hashear contraseña
     const hashedPassword = await hash(data.password);
 
-    // Llama al repositorio con los datos listos para ser guardados
-    const newUser = await userRepository.create({
+    // Crear usuario
+    const newUser = await this.userRepository.create({
       ...data,
       password: hashedPassword,
     });
 
-    // Devuelve un objeto que cumple con el contrato de "User"
-    // Omitimos la contraseña por seguridad
-    const {password, ...userWithoutPassword } = newUser;
+    // Omitir contraseña al devolver
+    const { password, ...userWithoutPassword } = newUser;
     return userWithoutPassword;
-};
-
-export const findAll = async(): Promise<User[]> => {
-  const users = await userRepository.findAll();
-  // Remove password from all users
-  return users.map(user => {
-    const {password, ...userWithoutPassword } = user;
-    return userWithoutPassword;
-  });
-};
-
-export const findById = async(id: number): Promise<User> => {
-  const user = await userRepository.findById(id);
-  if (!user) {
-    throw new AppError('Usuario no encontrado', 404);
-  }
-  
-  const {password, ...userWithoutPassword } = user;
-  return userWithoutPassword;
-};
-
-export const update = async(id: number, data: UpdateUserDTO): Promise<User> => {
-  // Check if user exists
-  const existingUser = await userRepository.findById(id);
-  if (!existingUser) {
-    throw new AppError('Usuario no encontrado', 404);
   }
 
-  // If email is being updated, check if it's already in use
-  if (data.email && data.email !== existingUser.email) {
-    const userWithSameEmail = await userRepository.findByEmail(data.email);
-    if (userWithSameEmail) {
-      throw new AppError('El email ya está en uso.', 400);
+  // Obtener todos los usuarios
+  async findAll(): Promise<User[]> {
+    const users = await this.userRepository.findAll();
+    return users.map(({ password, ...user }) => user);
+  }
+
+  // Buscar usuario por ID
+  async findById(id: number): Promise<User> {
+    const user = await this.userRepository.findById(id);
+    if (!user) {
+      throw new AppError("Usuario no encontrado", 404);
     }
+    const { password, ...userWithoutPassword } = user;
+    return userWithoutPassword;
   }
 
-  // Update user
-  const updatedUser = await userRepository.update(id, data);
-  
-  const {password, ...userWithoutPassword } = updatedUser;
-  return userWithoutPassword;
-};
+  // Actualizar usuario
+  async update(id: number, data: UpdateUserDTO): Promise<User> {
+    const existingUser = await this.userRepository.findById(id);
+    if (!existingUser) {
+      throw new AppError("Usuario no encontrado", 404);
+    }
 
-export const remove = async(id: number): Promise<void> => {
-  // Check if user exists
-  const existingUser = await userRepository.findById(id);
-  if (!existingUser) {
-    throw new AppError('Usuario no encontrado', 404);
+    // Validar email duplicado si cambia
+    if (data.email && data.email !== existingUser.email) {
+      const userWithSameEmail = await this.userRepository.findByEmail(data.email);
+      if (userWithSameEmail) {
+        throw new AppError("El email ya está en uso.", 400);
+      }
+    }
+
+    const updatedUser = await this.userRepository.update(id, data);
+    const { password, ...userWithoutPassword } = updatedUser;
+    return userWithoutPassword;
   }
 
-  // Delete user
-  await userRepository.delete(id);
-};
+  // Eliminar usuario
+  async remove(id: number): Promise<void> {
+    const existingUser = await this.userRepository.findById(id);
+    if (!existingUser) {
+      throw new AppError("Usuario no encontrado", 404);
+    }
+
+    await this.userRepository.delete(id);
+  }
+}

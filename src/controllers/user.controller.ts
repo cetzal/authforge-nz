@@ -1,15 +1,17 @@
 import { Request, Response} from 'express';
-import * as UserService from '../services/users/user.service';
+import { UserService } from '../services/users/user.service';
 import { User, CreateUserDTO, UpdateUserDTO } from '../types/user.types'; 
 import { ApiResponse } from '../utils/apiResponse';
 import { validate, userValidationRules } from '../middlewares/validation.middleware';
+
+const userService = new UserService();
 
 export const store = async(req: Request<{}, {}, CreateUserDTO>, res: Response) : Promise<Response> =>{
    try{
         // TypeScript sabe que req.body es de tipo CreateUserDTO
         const userData = req.body;
         // 2. Se pasa el DTO al servicio
-        const newUser = await UserService.create(userData);
+        const newUser = await userService.create(userData);
 
         return ApiResponse.success<User>(
             res,
@@ -24,7 +26,7 @@ export const store = async(req: Request<{}, {}, CreateUserDTO>, res: Response) :
 
 export const index = async(req: Request, res: Response) : Promise<Response> =>{
    try{
-        const users = await UserService.findAll();
+        const users = await userService.findAll();
         return ApiResponse.success<User[]>(
             res,
             users,
@@ -43,7 +45,7 @@ export const show = async(req: Request<{ id: string }>, res: Response) : Promise
             return ApiResponse.error(res, 'ID de usuario inválido', 400);
         }
         
-        const user = await UserService.findById(userId);
+        const user = await userService.findById(userId);
         return ApiResponse.success<User>(
             res,
             user,
@@ -69,7 +71,7 @@ export const update = async (
     }
     
     const updateData = req.body;
-    const user = await UserService.update(userId, updateData);
+    const user = await userService.update(userId, updateData);
     
     return ApiResponse.success<User>(
       res,
@@ -95,7 +97,7 @@ export const destroy = async (
       return ApiResponse.error(res, 'ID de usuario inválido', 400);
     }
     
-    await UserService.remove(userId);
+    await userService.remove(userId);
     
     return ApiResponse.success<null>(
       res,
